@@ -1,7 +1,25 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import Aikatauluservice from './services/aikataulut';
 import Aikataulut from './components/Aikataulut';
 import './App.css';
+
+const getStopsForDirection = (response, direction) => {
+  const pattern = response.body
+    .filter((item) => String(item.direction) === String(direction) && item.stopPoints?.length)
+    .reduce((longest, item) => (
+      !longest || item.stopPoints.length > longest.stopPoints.length ? item : longest
+    ), null);
+
+  if (!pattern) {
+    throw new Error(`No journey pattern found for direction ${direction}`);
+  }
+
+  return pattern.stopPoints.map((item, index) => ({
+    name: item.name,
+    shortName: item.shortName,
+    index
+  }));
+};
 
 const App = () => {
   const [saapuminen, setSaapuminen] = useState([]);
@@ -22,7 +40,6 @@ const App = () => {
   useEffect(() => {
     setSaapuminen([]);
     getPysakit();
-    
   }, []);
 
   const getPysakit = async () => {
@@ -32,138 +49,75 @@ const App = () => {
       setPysakitA1([]);
       setPysakitB1([]);
   
-      const [responseB3, responseA3, responseB1, responseA1] = await Promise.all([
-        Aikatauluservice.getAllB3(),
-        Aikatauluservice.getAllA3(),
-        Aikatauluservice.getAllB1(),
-        Aikatauluservice.getAllA1()
+      const [response3, response1] = await Promise.all([
+        Aikatauluservice.getAll(3),
+        Aikatauluservice.getAll(1)
       ]);
-  
-      const saapuvatB3 = responseB3.body[3].stopPoints;
-      const saapuvatA3 = responseA3.body[2].stopPoints;
-      const saapuvatB1 = responseB1.body[2].stopPoints;
-      const saapuvatA1 = responseA1.body[3].stopPoints;
-  
-      setPysakitB3(saapuvatB3.map((item, index) => ({ name: item.name, shortName: item.shortName, index })));
-      setStopB3(saapuvatB3[0].shortName);
-  
-      setPysakitA3(saapuvatA3.map((item, index) => ({ name: item.name, shortName: item.shortName, index })));
-      setStopA3(saapuvatA3[0].shortName);
-      setSelectedStop(saapuvatA3[0].name);
+      const stopsA3 = getStopsForDirection(response3, 0);
+      const stopsB3 = getStopsForDirection(response3, 1);
+      const stopsA1 = getStopsForDirection(response1, 0);
+      const stopsB1 = getStopsForDirection(response1, 1);
 
-  
-      setPysakitB1(saapuvatB1.map((item, index) => ({ name: item.name, shortName: item.shortName, index })));
-      setStopB1(saapuvatB1[0].shortName);
-  
-      setPysakitA1(saapuvatA1.map((item, index) => ({ name: item.name, shortName: item.shortName, index })));
-      setStopA1(saapuvatA1[0].shortName);
-  
-      console.log('responseB3', responseB3);
-      console.log('responseA3', responseA3);
-      console.log('responseB1', responseB1);
-      console.log('responseA1', responseA1);
+      setPysakitA3(stopsA3);
+      setStopA3(stopsA3[0].shortName);
+      setPysakitB3(stopsB3);
+      setStopB3(stopsB3[0].shortName);
+      setSelectedStop(stopsA3[0].shortName);
+
+      setPysakitA1(stopsA1);
+      setStopA1(stopsA1[0].shortName);
+      setPysakitB1(stopsB1);
+      setStopB1(stopsB1[0].shortName);
     } catch (error) {
       console.error('Error fetching pysakit', error);
+      setTila('error');
     }
   };
 
-  const getAikataulut = useCallback(async () => {
-    setSaapuminen([]);
-
-    try{
-    if(oneOrThree === '3'){
-      console.log('AB3', AB3)
-      if (AB3 === 'A') {
-        const responseStop = await Aikatauluservice.getStop(stopA3, oneOrThree);
-        if(responseStop.status === "error"){
-
-          return(
-            setTila('error')
-          )
-        }
-        const saapuvat=responseStop.body
-        for(let i = 0; i < saapuvat.length; i++){
-          for(let j = 0; j < saapuvat[i].calls.length; j++){
-            if(saapuvat[i].calls[j].stopPoint.shortName === stopA3 ){
-              setSaapuminen((prevSaapuminen) => ([...prevSaapuminen, saapuvat[i].calls[j].arrivalTime]).sort());
-            }
-          }
-        }
-      }
-      if (AB3 === 'B') {
-        console.log('stopB3', stopB3)
-        const responseStop = await Aikatauluservice.getStop(stopB3, oneOrThree);
-        console.log('responseStop',responseStop)
-        if(responseStop.status === "error"){
-          return(
-            setTila('error')
-          )
-        }
-        const saapuvat=responseStop.body
-        for(let i = 0; i < saapuvat.length; i++){
-          for(let j = 0; j < saapuvat[i].calls.length; j++){
-            if(saapuvat[i].calls[j].stopPoint.shortName === stopB3 ){
-              setSaapuminen((prevSaapuminen) => ([...prevSaapuminen, saapuvat[i].calls[j].arrivalTime]).sort());
-            }
-          }
-        }   
-      }
-    }
-
-
-    if(oneOrThree === '1'){
-      console.log('AB1', AB1)
-      if (AB1 === 'A') {
-        const responseStop = await Aikatauluservice.getStop(stopA1, oneOrThree);
-        if(responseStop.status === "error"){
-          return(
-            setTila('error')
-          )
-        }
-        const saapuvat=responseStop.body
-        for(let i = 0; i < saapuvat.length; i++){
-          for(let j = 0; j < saapuvat[i].calls.length; j++){
-            if(saapuvat[i].calls[j].stopPoint.shortName === stopA1 ){
-              setSaapuminen((prevSaapuminen) => ([...prevSaapuminen, saapuvat[i].calls[j].arrivalTime]).sort());
-            }
-          }
-        }
-
-      }
-      if (AB1 === 'B') {
-        const responseStop = await Aikatauluservice.getStop(stopB1, oneOrThree);
-        if(responseStop.status === "error"){
-          return(
-            setTila('error')
-          )
-        }
-        const saapuvat=responseStop.body
-        for(let i = 0; i < saapuvat.length; i++){
-          for(let j = 0; j < saapuvat[i].calls.length; j++){
-            if(saapuvat[i].calls[j].stopPoint.shortName === stopB1 ){
-              setSaapuminen((prevSaapuminen) => ([...prevSaapuminen, saapuvat[i].calls[j].arrivalTime]).sort());
-            }
-          }
-        }
-      }
-    }
-
-
-
-  }catch(error){
-    console.error('Error fetching aikataulut', error);
-  };
-  }, [AB1, AB3, oneOrThree, stopA1, stopA3, stopB1, stopB3]);
+  const activeDirection = oneOrThree === '3' ? AB3 : AB1;
+  const activeStopId = oneOrThree === '3'
+    ? (AB3 === 'A' ? stopA3 : stopB3)
+    : (AB1 === 'A' ? stopA1 : stopB1);
 
   useEffect(() => {
-    getAikataulut();
-    const intervalId = setInterval(() => {
-      getAikataulut();
-      setTila('');
-    }, 5 * 60 * 1000); // 5 minutes in milliseconds
+    if (!activeStopId) return undefined;
 
-    return () => clearInterval(intervalId);
-  }, [getAikataulut]);
+    let isCurrentSelection = true;
+    const getAikataulut = async () => {
+      setSaapuminen([]);
+      setTila('');
+
+      try {
+        const response = await Aikatauluservice.getStop(activeStopId, oneOrThree);
+        if (!isCurrentSelection) return;
+        if (response.status === 'error') {
+          setTila('error');
+          return;
+        }
+
+        const arrivals = response.body
+          .flatMap((journey) => journey.calls ?? [])
+          .filter((call) => call.stopPoint?.shortName === activeStopId)
+          .map((call) => call.arrivalTime)
+          .filter(Boolean)
+          .sort();
+
+        setSaapuminen(arrivals);
+      } catch (error) {
+        if (!isCurrentSelection) return;
+        console.error('Error fetching aikataulut', error);
+        setTila('error');
+      }
+    };
+
+    getAikataulut();
+    const intervalId = setInterval(getAikataulut, 5 * 60 * 1000);
+
+    return () => {
+      isCurrentSelection = false;
+      clearInterval(intervalId);
+    };
+  }, [activeDirection, activeStopId, oneOrThree]);
 
   const handleLineChange = async () => {
     await setOneOrThree((currentLine) => {
@@ -172,7 +126,7 @@ const App = () => {
         ? (AB3 === 'A' ? pysakitA3 : pysakitB3)
         : (AB1 === 'A' ? pysakitA1 : pysakitB1);
       if (nextStops.length > 0) {
-        setSelectedStop(nextStops[0].name);
+        setSelectedStop(nextStops[0].shortName);
         if (nextLine === '3') {
           if (AB3 === 'A') setStopA3(nextStops[0].shortName);
           else setStopB3(nextStops[0].shortName);
@@ -191,7 +145,7 @@ const App = () => {
         const nextDirection = currentDirection === 'A' ? 'B' : 'A';
         const nextStops = nextDirection === 'A' ? pysakitA3 : pysakitB3;
         if (nextStops.length > 0) {
-          setSelectedStop(nextStops[0].name);
+          setSelectedStop(nextStops[0].shortName);
           if (nextDirection === 'A') setStopA3(nextStops[0].shortName);
           else setStopB3(nextStops[0].shortName);
         }
@@ -203,7 +157,7 @@ const App = () => {
         const nextDirection = currentDirection === 'A' ? 'B' : 'A';
         const nextStops = nextDirection === 'A' ? pysakitA1 : pysakitB1;
         if (nextStops.length > 0) {
-          setSelectedStop(nextStops[0].name);
+          setSelectedStop(nextStops[0].shortName);
           if (nextDirection === 'A') setStopA1(nextStops[0].shortName);
           else setStopB1(nextStops[0].shortName);
         }
@@ -215,25 +169,12 @@ const App = () => {
 
   const handleStopChange = (event) => {
     setSelectedStop(event.target.value);
-    if(AB3 === 'B' && oneOrThree === '3'){
-      const stopB3 = pysakitB3.find((item) => item.name === event.target.value);
-      const stopShortName = stopB3.shortName;
-      setStopB3(stopShortName);
-    }
-    if(AB3 === 'A' && oneOrThree === '3'){
-      const stopA3 = pysakitA3.find((item) => item.name === event.target.value);
-      const stopShortName = stopA3.shortName;
-      setStopA3(stopShortName);
-    }
-    if(AB1 === 'B' && oneOrThree === '1'){
-      const stopB1 = pysakitB1.find((item) => item.name === event.target.value);
-      const stopShortName = stopB1.shortName;
-      setStopB1(stopShortName);
-    }
-    if(AB1 === 'A' && oneOrThree === '1'){
-      const stopA1 = pysakitA1.find((item) => item.name === event.target.value);
-      const stopShortName = stopA1.shortName;
-      setStopA1(stopShortName);
+    if (oneOrThree === '3') {
+      if (AB3 === 'A') setStopA3(event.target.value);
+      else setStopB3(event.target.value);
+    } else {
+      if (AB1 === 'A') setStopA1(event.target.value);
+      else setStopB1(event.target.value);
     }
     
   }
@@ -302,7 +243,7 @@ const App = () => {
               disabled={isLoading}
             >
               {stops.map((item) => (
-                <option key={item.shortName} value={item.name}>
+                <option key={item.shortName}                 value={item.shortName}>
                   {item.name}
                 </option>
               ))}
