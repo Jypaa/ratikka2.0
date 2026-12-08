@@ -3,9 +3,14 @@ import Aikatauluservice from './services/aikataulut';
 import Aikataulut from './components/Aikataulut';
 import './App.css';
 
-const getStopsForDirection = (response, direction) => {
+const getStopsForDirection = (response, direction, startStopId, endStopId) => {
   const pattern = response.body
-    .filter((item) => String(item.direction) === String(direction) && item.stopPoints?.length)
+    .filter((item) => (
+      String(item.direction) === String(direction)
+      && item.stopPoints?.length
+      && (!startStopId || item.stopPoints.some((stop) => stop.shortName === startStopId))
+      && (!endStopId || item.stopPoints.some((stop) => stop.shortName === endStopId))
+    ))
     .reduce((longest, item) => (
       !longest || item.stopPoints.length > longest.stopPoints.length ? item : longest
     ), null);
@@ -14,7 +19,18 @@ const getStopsForDirection = (response, direction) => {
     throw new Error(`No journey pattern found for direction ${direction}`);
   }
 
-  return pattern.stopPoints.map((item, index) => ({
+  const startIndex = startStopId
+    ? pattern.stopPoints.findIndex((stop) => stop.shortName === startStopId)
+    : 0;
+  const endIndex = endStopId
+    ? pattern.stopPoints.findIndex((stop) => stop.shortName === endStopId)
+    : pattern.stopPoints.length - 1;
+
+  if (startIndex < 0 || endIndex < startIndex) {
+    throw new Error(`Invalid stop range for direction ${direction}`);
+  }
+
+  return pattern.stopPoints.slice(startIndex, endIndex + 1).map((item, index) => ({
     name: item.name,
     shortName: item.shortName,
     index
@@ -55,8 +71,8 @@ const App = () => {
       ]);
       const stopsA3 = getStopsForDirection(response3, 0);
       const stopsB3 = getStopsForDirection(response3, 1);
-      const stopsA1 = getStopsForDirection(response1, 0);
-      const stopsB1 = getStopsForDirection(response1, 1);
+      const stopsA1 = getStopsForDirection(response1, 0, '0905', '0872');
+      const stopsB1 = getStopsForDirection(response1, 1, '0873', '0906');
 
       setPysakitA3(stopsA3);
       setStopA3(stopsA3[0].shortName);
@@ -184,8 +200,8 @@ const App = () => {
     ? (AB3 === 'A' ? pysakitA3 : pysakitB3)
     : (AB1 === 'A' ? pysakitA1 : pysakitB1);
   const destination = isLineThree
-    ? (AB3 === 'A' ? 'Sorin aukio' : 'Hervanta')
-    : (AB1 === 'A' ? 'Santalahti' : 'Tays');
+    ? (AB3 === 'A' ? 'Sorin aukio' : 'Hervantajärvi')
+    : (AB1 === 'A' ? 'Pyhällönpuisto' : 'Tays');
   const isLoading = stops.length === 0;
 
   return (
