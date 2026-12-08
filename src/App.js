@@ -70,7 +70,7 @@ const App = () => {
         Aikatauluservice.getAll(1)
       ]);
       const stopsA3 = getStopsForDirection(response3, 0);
-      const stopsB3 = getStopsForDirection(response3, 1);
+      const stopsB3 = getStopsForDirection(response3, 1, '0951', '0840');
       const stopsA1 = getStopsForDirection(response1, 0, '0905', '0872');
       const stopsB1 = getStopsForDirection(response1, 1, '0873', '0906');
 

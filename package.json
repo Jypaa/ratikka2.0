@@ -45,6 +45,7 @@
   },
   "proxy": "https://data.itsfactory.fi",
   "devDependencies": {
+    "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
     "@craco/craco": "^7.1.0",
     "babel-plugin-transform-remove-console": "^6.9.4"
   }
